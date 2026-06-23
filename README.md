@@ -1,141 +1,149 @@
-<p align="center">
-  <a href="https://px4.io">
-    <img src="docs/assets/site/px4_logo.svg" alt="PX4 Autopilot" width="240">
-  </a>
-</p>
+# Multimodal UAV for Mars Exploration
 
-<p align="center">
-  <em>The autopilot stack the industry builds on.</em>
-</p>
+A Gazebo Harmonic simulation of a custom quadcopter drone and a Perseverance-class rover exploring a Mars environment. The drone can fly autonomously or drive on its wheels; the rover explores terrain and builds a live lidar map. Both are controlled directly through Gazebo — no ROS middleware required.
 
-<p align="center">
-  <a href="https://github.com/PX4/PX4-Autopilot/releases"><img src="https://img.shields.io/github/release/PX4/PX4-Autopilot.svg" alt="Release"></a>
-  <a href="https://zenodo.org/badge/latestdoi/22634/PX4/PX4-Autopilot"><img src="https://zenodo.org/badge/22634/PX4/PX4-Autopilot.svg" alt="DOI"></a>
-  <a href="https://discord.gg/dronecode"><img src="https://img.shields.io/discord/1022170275984457759?label=discord&logo=discord&logoColor=white&color=5865F2" alt="Discord"></a>
-</p>
-
-<p align="center">
-  <a href="https://www.bestpractices.dev/projects/6520"><img src="https://www.bestpractices.dev/projects/6520/badge" alt="OpenSSF Best Practices"></a>
-  <a href="https://insights.linuxfoundation.org/project/px4"><img src="https://insights.linuxfoundation.org/api/badge/health-score?project=px4" alt="LFX Health Score"></a>
-  <a href="https://insights.linuxfoundation.org/project/px4"><img src="https://insights.linuxfoundation.org/api/badge/contributors?project=px4" alt="LFX Contributors"></a>
-  <a href="https://insights.linuxfoundation.org/project/px4"><img src="https://insights.linuxfoundation.org/api/badge/active-contributors?project=px4" alt="LFX Active Contributors"></a>
-</p>
+Built on top of the [Space ROS Gazebo Demos](https://github.com/space-ros/demos) Mars world and NASA Perseverance model assets.
 
 ---
 
-## About
+## Demo
 
-PX4 is an open-source autopilot stack for drones and unmanned vehicles. It supports multirotors, fixed-wing, VTOL, rovers, and many more experimental platforms from racing quads to industrial survey aircraft. It runs on [NuttX](https://nuttx.apache.org/), Linux, and macOS. Licensed under [BSD 3-Clause](LICENSE).
+**Scout mission:** the drone surveys terrain from the air, identifies the flattest safe route, then guides the rover along it. The rover builds a live 2D lidar map as it drives.
 
-## Why PX4
+> `scout_mission.py` — full autonomous scout + guide sequence  
+> `rover_map.py` — standalone live lidar map window  
+> `fly_physics.py` — manual keyboard flight controller (real physics, no EKF)
 
-**Modular architecture.** PX4 is built around [uORB](https://docs.px4.io/main/en/middleware/uorb.html), a [DDS](https://docs.px4.io/main/en/middleware/uxrce_dds.html)-compatible publish/subscribe middleware. Modules are fully parallelized and thread safe. You can build custom configurations and trim what you don't need.
+---
 
-**Wide hardware support.** PX4 runs on a wide range of [autopilot boards](https://docs.px4.io/main/en/flight_controller/) and supports an extensive set of sensors, telemetry radios, and actuators through the [Pixhawk](https://pixhawk.org/) ecosystem.
+## Stack
 
-**Developer friendly.** First-class support for [MAVLink](https://mavlink.io/) and [DDS / ROS 2](https://docs.px4.io/main/en/ros2/) integration. Comprehensive [SITL simulation](https://docs.px4.io/main/en/simulation/), hardware-in-the-loop testing, and [log analysis](https://docs.px4.io/main/en/log/flight_log_analysis.html) tools. An active developer community on [Discord](https://discord.gg/dronecode) and the [weekly dev call](https://docs.px4.io/main/en/contribute/).
+| Layer | Tool |
+|---|---|
+| Simulation | Gazebo Harmonic (gz-sim 8) |
+| Physics | ODE, Mars gravity (3.71 m/s²) |
+| Drone model | Custom STL quadcopter (plus layout, 4-wheel skid steer) |
+| Rover model | NASA Perseverance (Space ROS assets) + 2D lidar |
+| Control | Direct `gz.transport` Python bindings — no ROS, no PX4 EKF |
+| Mapping | Live matplotlib top-down lidar map |
 
-**Vendor neutral governance.** PX4 is hosted under the [Dronecode Foundation](https://www.dronecode.org/), part of the Linux Foundation. Business-friendly BSD-3 license. No single vendor controls the roadmap.
+---
 
-## Supported Vehicles
+## Custom Drone — `mars_drone`
 
-<table>
-  <tr>
-    <td align="center">
-      <a href="https://docs.px4.io/main/en/frames_multicopter/">
-        <img src="docs/assets/airframes/types/QuadRotorX.svg" width="50" alt="Multicopter"><br>
-        <sub>Multicopter</sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://docs.px4.io/main/en/frames_plane/">
-        <img src="docs/assets/airframes/types/Plane.svg" width="50" alt="Fixed Wing"><br>
-        <sub>Fixed Wing</sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://docs.px4.io/main/en/frames_vtol/">
-        <img src="docs/assets/airframes/types/VTOLPlane.svg" width="50" alt="VTOL"><br>
-        <sub>VTOL</sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://docs.px4.io/main/en/frames_rover/">
-        <img src="docs/assets/airframes/types/Rover.svg" width="50" alt="Rover"><br>
-        <sub>Rover</sub>
-      </a>
-    </td>
-  </tr>
-</table>
+A plus-layout quadcopter built from custom OnShape STL geometry:
 
-<sub>…and many more: helicopters, autogyros, airships, submarines, boats, and other experimental platforms. These frames have basic support but are not part of the regular flight-test program. See the <a href="https://docs.px4.io/main/en/airframes/airframe_reference.html">full airframe reference</a>.</sub>
+- **Frame:** navy blue carbon-look, 0.875 m arm length
+- **Rotors:** 4 rotors (2 CCW, 2 CW), black glossy finish, `MulticopterMotorModel` plugin
+- **Wheels:** 4-wheel skid steer (Wheel.stl ×4), `DiffDrive` plugin — drive on the ground *or* fly
+- **Sensors:** downward-pointing 16-beam lidar (360° horizontal, 100 m range), IMU, barometer, magnetometer, GPS
 
-## Try PX4
+The drone's flight controller (`fly_physics.py`) reads Gazebo ground-truth pose and runs a PD attitude + altitude cascade controller — bypassing EKF entirely for stable Mars flight.
 
-Run PX4 in simulation with a single command. No build tools, no dependencies beyond Docker:
+---
+
+## Rover — `perseverance_lidar`
+
+NASA Perseverance rover model from the Space ROS Sim Sprint, extended with:
+
+- 16-beam 2D lidar (360° scan, 30 m range, topic `/rover/lidar`)
+- Random-walk autonomous drive via `rover_random_walk.py`
+- Live top-down terrain map from `rover_map.py`
+
+---
+
+## World — `mars_freeflight.sdf`
+
+Mars environment combining:
+
+- Space ROS `martian_surface` GLB terrain (visual)
+- Invisible flat collision plane at Z = 3.3 m (reliable physics ground contact)
+- Mars atmosphere colours, directional sun, gravity 3.71 m/s²
+- Both `mars_drone` and `perseverance_lidar` spawned by Gazebo directly
+
+---
+
+## Launch
+
+### Requirements
+
+- Gazebo Harmonic (`gz-sim8`)
+- Python 3.10 system install (`/usr/bin/python3`) with `gz.transport13` and `gz.msgs10`
+- `numpy`, `matplotlib` (both Python 3.10 and conda 3.13)
+- Space ROS model assets at `~/spaceros_gz_demos/spaceros_gz_demos/models/`
+
+### Start the simulation
 
 ```bash
-docker run --rm -it -p 14550:14550/udp px4io/px4-sitl:latest
+export GZ_SIM_RESOURCE_PATH=$HOME/PX4-Autopilot/Tools/simulation/gz/models:$HOME/.gz/models:$HOME/spaceros_gz_demos/spaceros_gz_demos/models
+
+gz sim -r Tools/simulation/gz/worlds/mars_freeflight.sdf
 ```
 
-Open [QGroundControl](https://qgroundcontrol.com) and fly. See [PX4 Simulation Quickstart](../dev_setup/px4_simulation_quickstart.md) for more options.
-
-## Build from Source
+### Scripts (run in separate terminals)
 
 ```bash
-git clone https://github.com/PX4/PX4-Autopilot.git --recursive
-cd PX4-Autopilot
-make px4_sitl
+# Full scout mission (drone surveys + rover follows route)
+python3 Tools/simulation/gz/scout_mission.py
+
+# Rover random walk + live lidar map
+python3 Tools/simulation/gz/rover_random_walk.py &
+/usr/bin/python3 Tools/simulation/gz/rover_map.py
+
+# Manual keyboard flight (real physics, no EKF)
+/usr/bin/python3 Tools/simulation/gz/fly_physics.py
+
+# Manual drone wheel drive (WASD or --random)
+/usr/bin/python3 Tools/simulation/gz/drone_drive.py
 ```
 
-> [!NOTE]
-> See the [Development Guide](https://docs.px4.io/main/en/development/development.html) for toolchain setup and build options.
+---
 
-## Documentation & Resources
+## Controls — `fly_physics.py`
 
-| Resource | Description |
-| --- | --- |
-| [User Guide](https://docs.px4.io/main/en/) | Build, configure, and fly with PX4 |
-| [Developer Guide](https://docs.px4.io/main/en/development/development.html) | Modify the flight stack, add peripherals, port to new hardware |
-| [Airframe Reference](https://docs.px4.io/main/en/airframes/airframe_reference.html) | Full list of supported frames |
-| [Autopilot Hardware](https://docs.px4.io/main/en/flight_controller/) | Compatible flight controllers |
-| [Release Notes](https://docs.px4.io/main/en/releases/) | What's new in each release |
-| [Contribution Guide](https://docs.px4.io/main/en/contribute/) | How to contribute to PX4 |
+| Key | Action |
+|---|---|
+| `E` | Toggle GROUND ↔ FLIGHT mode |
+| `W` / `S` | Forward / backward velocity |
+| `A` / `D` | Yaw left / right |
+| `←` / `→` | Strafe left / right |
+| `U` / `L` | Climb / descend |
+| `SPACE` | Zero all velocity (hover in place) |
+| `WASD` (ground) | Drive wheels |
 
-## Community
+---
 
-- **Weekly Dev Call** — open to all developers ([Dronecode calendar](https://www.dronecode.org/calendar/))
-- **Discord** — [Join the Dronecode server](https://discord.gg/dronecode)
-- **Discussion Forum** — [PX4 Discuss](https://discuss.px4.io/)
-- **Maintainers** — see [`MAINTAINERS.md`](MAINTAINERS.md)
-- **Contributor Stats** — [LFX Insights](https://insights.lfx.linuxfoundation.org/foundation/dronecode)
+## Scout Mission Phases
 
-## Contributing
+1. **Exploring** — drone drives to vantage points, flies up for aerial lidar scans of terrain below
+2. **Planning** — picks flattest safe route for rover using per-cell lidar height variance; spawns sphere waypoint markers in Gazebo
+3. **Guiding** — rover drives the planned route; drone idles (solar recharge)
 
-We welcome contributions of all kinds — bug reports, documentation, new features, and code reviews. Please read the [Contribution Guide](https://docs.px4.io/main/en/contribute/) to get started.
+Battery model: solar trickle (+0.55%/s) minus per-mode cost (flying −0.80%/s, driving −0.40%/s, idle −0.05%/s).
 
-## Citation
+---
 
-If you use PX4 in academic work, please cite it. BibTeX:
+## File Structure
 
-```bibtex
-@software{px4_autopilot,
-  author    = {Meier, Lorenz and {The PX4 Contributors}},
-  title     = {{PX4 Autopilot}},
-  publisher = {Zenodo},
-  doi       = {10.5281/zenodo.595432},
-  url       = {https://px4.io}
-}
+```
+Tools/simulation/gz/
+├── worlds/
+│   ├── mars_freeflight.sdf     # Main simulation world
+│   └── mars.sdf                # PX4 SITL variant
+├── models/
+│   ├── mars_drone/             # Custom quadcopter SDF + STL meshes
+│   └── perseverance_lidar/     # Rover model with lidar added
+├── scout_mission.py            # Full autonomous scout + guide demo
+├── fly_physics.py              # Keyboard flight controller (real physics)
+├── rover_map.py                # Live 2D lidar map (gz bindings, Python 3.10)
+├── rover_random_walk.py        # Rover autonomous random walk
+├── drone_drive.py              # Manual drone wheel drive
+└── spin_rotors.py              # Direct rotor spin test
 ```
 
-The DOI above is a Zenodo concept DOI that always resolves to the latest release. For a version-pinned citation, see the [Zenodo record](https://doi.org/10.5281/zenodo.595432) or our [`CITATION.cff`](CITATION.cff).
+---
 
-## Governance
+## Credits
 
-The PX4 Autopilot project is hosted by the [Dronecode Foundation](https://www.dronecode.org/), a [Linux Foundation](https://www.linuxfoundation.org/) Collaborative Project. Dronecode holds all PX4 trademarks and serves as the project's legal guardian, ensuring vendor-neutral stewardship — no single company owns the name or controls the roadmap. The source code is licensed under the [BSD 3-Clause](LICENSE) license, so you are free to use, modify, and distribute it in your own projects.
-
-<p align="center">
-  <a href="https://www.dronecode.org/">
-    <img src="docs/assets/site/dronecode_logo.svg" alt="Dronecode Logo" width="180">
-  </a>
-</p>
+- Mars terrain and Perseverance rover assets: [Space ROS Gazebo Demos](https://github.com/space-ros/demos) by David Dorf and Katie Hughes (NASA Space ROS Sim Summer Sprint Challenge)
+- PX4-Autopilot base (EKF2 Mars gravity patch, airframe config): [PX4/PX4-Autopilot](https://github.com/PX4/PX4-Autopilot)

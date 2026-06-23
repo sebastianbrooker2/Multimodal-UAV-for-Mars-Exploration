@@ -34,6 +34,7 @@
 #ifndef EKF_EKFGSF_YAW_H
 #define EKF_EKFGSF_YAW_H
 
+#include <lib/geo/geo.h>
 #include <lib/mathlib/mathlib.h>
 #include <lib/matrix/matrix/math.hpp>
 
@@ -54,6 +55,7 @@ public:
 	void fuseVelocity(const matrix::Vector2f &vel_NE, float vel_accuracy, bool in_air);
 
 	void setTrueAirspeed(float true_airspeed) { _true_airspeed = true_airspeed; }
+	void setGravityMagnitude(float grav) { _gravity_magnitude = grav; }
 
 	void setGyroBias(const matrix::Vector3f &imu_gyro_bias, const bool force = false)
 	{
@@ -92,6 +94,7 @@ private:
 
 	// Declarations used by the bank of N_MODELS_EKFGSF AHRS complementary filters
 	float _true_airspeed{NAN};	// true airspeed used for centripetal accel compensation (m/s)
+	float _gravity_magnitude{CONSTANTS_ONE_G};
 
 	struct {
 		matrix::Quatf q{};            // attitude: rotates a vector from body to earth frame

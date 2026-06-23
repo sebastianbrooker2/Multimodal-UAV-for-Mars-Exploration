@@ -622,6 +622,7 @@ private:
 	static constexpr float _kSensorLpfTimeConstant = 0.09f;
 	AlphaFilter<Vector3f> _accel_lpf{_dt_ekf_avg, _kSensorLpfTimeConstant};	///< filtered accelerometer measurement used to align tilt (m/s/s)
 	AlphaFilter<Vector3f> _gyro_lpf{_dt_ekf_avg, _kSensorLpfTimeConstant};	///< filtered gyro measurement used for alignment excessive movement check (rad/sec)
+	float _gravity_magnitude{CONSTANTS_ONE_G};	///< gravity magnitude measured at tilt init (m/s^2), supports non-Earth gravity
 
 #if defined(CONFIG_EKF2_BAROMETER)
 	estimator_aid_source1d_s _aid_src_baro_hgt {};

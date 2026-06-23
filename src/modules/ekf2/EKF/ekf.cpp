@@ -214,11 +214,15 @@ bool Ekf::initialiseTilt()
 	const float accel_norm = _accel_lpf.getState().norm();
 	const float gyro_norm = _gyro_lpf.getState().norm();
 
-	if (accel_norm < 0.8f * CONSTANTS_ONE_G ||
-	    accel_norm > 1.2f * CONSTANTS_ONE_G ||
+	// Accept 0.15–2× Earth g so Mars (0.38g), Moon (0.17g), and high-g planets all initialise.
+	if (accel_norm < 0.15f * CONSTANTS_ONE_G ||
+	    accel_norm > 2.0f * CONSTANTS_ONE_G ||
 	    gyro_norm > math::radians(15.0f)) {
 		return false;
 	}
+
+	_gravity_magnitude = accel_norm;
+	_yawEstimator.setGravityMagnitude(accel_norm);
 
 	// get initial tilt estimate from delta velocity vector, assuming vehicle is static
 	_state.quat_nominal = Quatf(_accel_lpf.getState(), Vector3f(0.f, 0.f, -1.f));
@@ -259,7 +263,7 @@ void Ekf::predictState(const imuSample &imu_delayed)
 	_state.vel += corrected_delta_vel_ef;
 
 	// compensate for acceleration due to gravity, Coriolis and transport rate
-	const Vector3f gravity_acceleration(0.f, 0.f, CONSTANTS_ONE_G); // simplistic model
+	const Vector3f gravity_acceleration(0.f, 0.f, _gravity_magnitude);
 	const Vector3f coriolis_acceleration = -2.f * _earth_rate_NED.cross(vel_last);
 	const Vector3f transport_rate = -_gpos.computeAngularRateNavFrame(vel_last).cross(vel_last);
 	_state.vel += (gravity_acceleration + coriolis_acceleration + transport_rate) * imu_delayed.delta_vel_dt;

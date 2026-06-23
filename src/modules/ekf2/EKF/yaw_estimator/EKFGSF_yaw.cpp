@@ -84,8 +84,8 @@ void EKFGSF_yaw::predict(const matrix::Vector3f &delta_ang, const float delta_an
 		const float accel_norm_sq = accel.norm_squared();
 		const float accel_lpf_norm_sq = _ahrs_accel.norm_squared();
 
-		static constexpr float upper_accel_limit = CONSTANTS_ONE_G * 1.1f;
-		static constexpr float lower_accel_limit = CONSTANTS_ONE_G * 0.9f;
+		const float upper_accel_limit = _gravity_magnitude * 1.1f;
+		const float lower_accel_limit = _gravity_magnitude * 0.9f;
 
 		const bool ok_to_align = (accel_norm_sq > sq(lower_accel_limit)) && (accel_norm_sq < sq(upper_accel_limit))
 					 && (accel_lpf_norm_sq > sq(lower_accel_limit)) && (accel_lpf_norm_sq < sq(upper_accel_limit));
@@ -426,10 +426,10 @@ float EKFGSF_yaw::ahrsCalcAccelGain() const
 
 	const float ahrs_accel_norm = _ahrs_accel.norm();
 
-	if (centripetal_accel_compensation_enabled && (ahrs_accel_norm > CONSTANTS_ONE_G)) {
+	if (centripetal_accel_compensation_enabled && (ahrs_accel_norm > _gravity_magnitude)) {
 		attenuation = 1.f;
 	}
 
-	const float delta_accel_g = (ahrs_accel_norm - CONSTANTS_ONE_G) / CONSTANTS_ONE_G;
+	const float delta_accel_g = (ahrs_accel_norm - _gravity_magnitude) / _gravity_magnitude;
 	return _tilt_gain * sq(1.f - math::min(attenuation * fabsf(delta_accel_g), 1.f));
 }
