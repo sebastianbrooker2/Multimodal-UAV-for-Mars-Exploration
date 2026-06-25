@@ -6,6 +6,13 @@ Built on top of the [Space ROS Gazebo Demos](https://github.com/space-ros/demos)
 
 ---
 
+
+Please excuse the compression
+
+https://github.com/user-attachments/assets/0471a489-eb22-4759-9e27-9c7af2f1509c
+
+
+
 ## Demo
 
 **Scout mission:** the drone surveys terrain from the air, identifies the flattest safe route, then guides the rover along it. The rover builds a live 2D lidar map as it drives.
