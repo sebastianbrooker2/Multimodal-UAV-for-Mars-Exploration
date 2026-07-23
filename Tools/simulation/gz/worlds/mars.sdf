@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sdf version="1.9">
+  <world name="mars">
+
+    <!-- Physics: ODE at PX4's rate, Mars gravity -->
+    <physics type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+    </physics>
+    <gravity>0 0 -3.71</gravity>
+
+    <!-- Required by PX4 EKF2/sensors -->
+    <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+    <atmosphere type="adiabatic"/>
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>47.397971057728974</latitude_deg>
+      <longitude_deg> 8.546163739800146</longitude_deg>
+      <elevation>0</elevation>
+    </spherical_coordinates>
+
+    <!-- Space ROS Mars atmosphere colours -->
+    <scene>
+      <grid>false</grid>
+      <ambient>1.0 1.0 0.8 1</ambient>
+      <background>0.8 0.8 0.6 1</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <!-- Space ROS sun -->
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.05 0.05 0.05 1</specular>
+      <direction>-1 0 -0.4</direction>
+      <visualize>false</visualize>
+    </light>
+
+    <!-- Invisible collision plane at martian surface level.
+         Drone spawns at Z=3.3; this guarantees it doesn't fall through
+         the mesh if GLB collision is unreliable. -->
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>1 1</size>
+            </plane>
+          </geometry>
+          <surface>
+            <friction><ode/></friction>
+            <bounce/>
+            <contact/>
+          </surface>
+        </collision>
+        <pose>0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0 0 0 0 0 0</pose>
+          <mass>1</mass>
+          <inertia>
+            <ixx>1</ixx><ixy>0</ixy><ixz>0</ixz>
+            <iyy>1</iyy><iyz>0</iyz><izz>1</izz>
+          </inertia>
+        </inertial>
+        <enable_wind>false</enable_wind>
+      </link>
+      <pose>0 0 3.3 0 0 0</pose>
+      <self_collide>false</self_collide>
+    </model>
+
+    <!-- Martian terrain — no pose override, preserves the model's built-in
+         40 0 -25 1.57 0 0 that correctly orients the Y-up GLB to Z-up. -->
+    <include>
+      <uri>martian_surface</uri>
+    </include>
+
+    <!-- Perseverance rover at its Space ROS default pose.
+         Static so it sits on the terrain without physics drama. -->
+    <include>
+      <uri>perseverance_lidar</uri>
+    </include>
+
+  </world>
+</sdf>

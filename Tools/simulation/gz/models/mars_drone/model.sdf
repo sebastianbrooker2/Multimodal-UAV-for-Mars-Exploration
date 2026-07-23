@@ -1,0 +1,363 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sdf version="1.9">
+  <model name="mars_drone">
+    <self_collide>false</self_collide>
+
+    <!-- ================================================================
+         BASE LINK — frame, arms, motor casings (nothing spins)
+         STL units: mm → scale 0.001 everywhere.
+         Visual pose offset corrects the STL's off-centre origin to (0,0,0).
+         ================================================================ -->
+    <link name="base_link">
+      <gravity>true</gravity>
+      <inertial>
+        <mass>4.0</mass>
+        <inertia>
+          <ixx>1.12</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>1.12</iyy><iyz>0</iyz>
+          <izz>2.12</izz>
+        </inertia>
+      </inertial>
+      <visual name="frame_visual">
+        <pose>0.0358 0.0313 0.0537 0 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://mars_drone/meshes/frame.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.01 0.02 0.08 1</ambient>
+          <diffuse>0.03 0.06 0.22 1</diffuse>
+          <specular>0.9 0.9 1.0 1</specular>
+        </material>
+      </visual>
+      <collision name="base_collision">
+        <pose>0 0 0 0 0 0</pose>
+        <geometry><box><size>1.782 1.782 0.123</size></box></geometry>
+      </collision>
+
+      <sensor name="imu_sensor" type="imu">
+        <always_on>1</always_on>
+        <update_rate>250</update_rate>
+        <imu>
+          <angular_velocity>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.00018665</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.00018665</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.00018665</stddev></noise></z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.00186</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.00186</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.00186</stddev></noise></z>
+          </linear_acceleration>
+        </imu>
+        <gz_frame_id>base_link</gz_frame_id>
+      </sensor>
+      <sensor name="air_pressure_sensor" type="air_pressure">
+        <always_on>1</always_on>
+        <update_rate>50</update_rate>
+        <air_pressure>
+          <pressure><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></pressure>
+        </air_pressure>
+        <gz_frame_id>base_link</gz_frame_id>
+      </sensor>
+      <sensor name="magnetometer_sensor" type="magnetometer">
+        <always_on>1</always_on>
+        <update_rate>10</update_rate>
+        <magnetometer>
+          <x><noise type="gaussian"><mean>0</mean><stddev>0.0004</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>0.0004</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>0.0004</stddev></noise></z>
+        </magnetometer>
+        <gz_frame_id>base_link</gz_frame_id>
+      </sensor>
+      <sensor name="navsat_sensor" type="navsat">
+        <always_on>1</always_on>
+        <update_rate>30</update_rate>
+        <gz_frame_id>base_link</gz_frame_id>
+      </sensor>
+
+      <!-- Terrain-mapping lidar: small downward-facing scanner under the body.
+           360° horizontal, vertical biased downward so it maps the ground in a
+           swath around/below the drone (best coverage when flown up). -->
+      <visual name="terrain_lidar_vis">
+        <pose>0 0 -0.075 0 0 0</pose>
+        <geometry><cylinder><radius>0.035</radius><length>0.03</length></cylinder></geometry>
+        <material><ambient>0.1 0.1 0.12 1</ambient><diffuse>0.15 0.15 0.2 1</diffuse><specular>0.6 0.6 0.7 1</specular></material>
+      </visual>
+      <sensor name="terrain_lidar" type="gpu_lidar">
+        <pose>0 0 -0.09 0 0 0</pose>
+        <always_on>1</always_on><update_rate>10</update_rate><visualize>true</visualize>
+        <topic>/mars_drone/lidar</topic>
+        <lidar>
+          <scan>
+            <horizontal><samples>240</samples><resolution>1</resolution><min_angle>-3.14159</min_angle><max_angle>3.14159</max_angle></horizontal>
+            <vertical><samples>16</samples><min_angle>-0.5</min_angle><max_angle>0.05</max_angle><resolution>1</resolution></vertical>
+          </scan>
+          <range><min>0.2</min><max>45.0</max><resolution>0.02</resolution></range>
+          <noise><type>gaussian</type><mean>0</mean><stddev>0.01</stddev></noise>
+        </lidar>
+        <gz_frame_id>base_link</gz_frame_id>
+      </sensor>
+    </link>
+
+    <!-- ================================================================
+         PLUS (+) layout — arms in cardinal directions, 0.875 m from centre
+         Measured motor Z: -83 mm below frame geometric centre.
+
+         rotor_0: front (+X arm)  CCW  counter.stl   motorNumber 0
+         rotor_1: rear  (-X arm)  CCW  counter.stl   motorNumber 1
+         rotor_2: right (+Y arm)  CW   clockwise.stl motorNumber 2
+         rotor_3: left  (-Y arm)  CW   clockwise.stl motorNumber 3
+         ================================================================ -->
+
+    <!-- ROTOR 0 — front (+X), CCW -->
+    <link name="rotor_0">
+      <gravity>true</gravity><self_collide>false</self_collide><velocity_decay/>
+      <pose>0.875 0 0.1915 0 0 0</pose>
+      <inertial>
+        <mass>0.10</mass>
+        <inertia><ixx>0.000145</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.01519</iyy><iyz>0</iyz><izz>0.01533</izz></inertia>
+      </inertial>
+      <visual name="rotor_0_visual">
+        <pose>0.139 0.145 0.097 0 0 0</pose>
+        <geometry><mesh><uri>model://mars_drone/meshes/counter.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.005 0.005 0.005 1</ambient><diffuse>0.02 0.02 0.02 1</diffuse><specular>0.95 0.95 0.95 1</specular></material>
+      </visual>
+      <collision name="rotor_0_col"><pose>0 0 0 0 0 0</pose><geometry><box><size>1.35 0.13 0.008</size></box></geometry></collision>
+    </link>
+    <joint name="rotor_0_joint" type="revolute">
+      <parent>base_link</parent><child>rotor_0</child>
+      <axis><xyz>0 0 1</xyz><limit><lower>-1e+16</lower><upper>1e+16</upper></limit><dynamics><spring_reference>0</spring_reference><spring_stiffness>0</spring_stiffness></dynamics></axis>
+    </joint>
+
+    <!-- ROTOR 1 — rear (-X), CCW -->
+    <link name="rotor_1">
+      <gravity>true</gravity><self_collide>false</self_collide><velocity_decay/>
+      <pose>-0.875 0 0.1915 0 0 0</pose>
+      <inertial>
+        <mass>0.10</mass>
+        <inertia><ixx>0.000145</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.01519</iyy><iyz>0</iyz><izz>0.01533</izz></inertia>
+      </inertial>
+      <visual name="rotor_1_visual">
+        <pose>0.139 0.145 0.097 0 0 0</pose>
+        <geometry><mesh><uri>model://mars_drone/meshes/counter.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.005 0.005 0.005 1</ambient><diffuse>0.02 0.02 0.02 1</diffuse><specular>0.95 0.95 0.95 1</specular></material>
+      </visual>
+      <collision name="rotor_1_col"><pose>0 0 0 0 0 0</pose><geometry><box><size>1.35 0.13 0.008</size></box></geometry></collision>
+    </link>
+    <joint name="rotor_1_joint" type="revolute">
+      <parent>base_link</parent><child>rotor_1</child>
+      <axis><xyz>0 0 1</xyz><limit><lower>-1e+16</lower><upper>1e+16</upper></limit><dynamics><spring_reference>0</spring_reference><spring_stiffness>0</spring_stiffness></dynamics></axis>
+    </joint>
+
+    <!-- ROTOR 2 — right (+Y), CW -->
+    <link name="rotor_2">
+      <gravity>true</gravity><self_collide>false</self_collide><velocity_decay/>
+      <pose>0 0.875 0.1915 0 0 0</pose>
+      <inertial>
+        <mass>0.10</mass>
+        <inertia><ixx>0.000145</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.01519</iyy><iyz>0</iyz><izz>0.01533</izz></inertia>
+      </inertial>
+      <visual name="rotor_2_visual">
+        <pose>0.0098 -0.0018 0.0038 0 0 0</pose>
+        <geometry><mesh><uri>model://mars_drone/meshes/clockwise.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.005 0.005 0.005 1</ambient><diffuse>0.02 0.02 0.02 1</diffuse><specular>0.95 0.95 0.95 1</specular></material>
+      </visual>
+      <collision name="rotor_2_col"><pose>0 0 0 0 0 0</pose><geometry><box><size>1.35 0.13 0.008</size></box></geometry></collision>
+    </link>
+    <joint name="rotor_2_joint" type="revolute">
+      <parent>base_link</parent><child>rotor_2</child>
+      <axis><xyz>0 0 1</xyz><limit><lower>-1e+16</lower><upper>1e+16</upper></limit><dynamics><spring_reference>0</spring_reference><spring_stiffness>0</spring_stiffness></dynamics></axis>
+    </joint>
+
+    <!-- ROTOR 3 — left (-Y), CW -->
+    <link name="rotor_3">
+      <gravity>true</gravity><self_collide>false</self_collide><velocity_decay/>
+      <pose>0 -0.875 0.1915 0 0 0</pose>
+      <inertial>
+        <mass>0.10</mass>
+        <inertia><ixx>0.000145</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.01519</iyy><iyz>0</iyz><izz>0.01533</izz></inertia>
+      </inertial>
+      <visual name="rotor_3_visual">
+        <pose>0.0098 -0.0018 0.0038 0 0 0</pose>
+        <geometry><mesh><uri>model://mars_drone/meshes/clockwise.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.005 0.005 0.005 1</ambient><diffuse>0.02 0.02 0.02 1</diffuse><specular>0.95 0.95 0.95 1</specular></material>
+      </visual>
+      <collision name="rotor_3_col"><pose>0 0 0 0 0 0</pose><geometry><box><size>1.35 0.13 0.008</size></box></geometry></collision>
+    </link>
+    <joint name="rotor_3_joint" type="revolute">
+      <parent>base_link</parent><child>rotor_3</child>
+      <axis><xyz>0 0 1</xyz><limit><lower>-1e+16</lower><upper>1e+16</upper></limit><dynamics><spring_reference>0</spring_reference><spring_stiffness>0</spring_stiffness></dynamics></axis>
+    </joint>
+
+    <!-- ================================================================
+         MOTOR PLUGINS
+         ================================================================ -->
+    <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
+      <jointName>rotor_0_joint</jointName><linkName>rotor_0</linkName>
+      <turningDirection>ccw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp><timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>1000.0</maxRotVelocity>
+      <motorConstant>8.54858e-06</motorConstant><momentConstant>0.016</momentConstant>
+      <commandSubTopic>command/motor_speed</commandSubTopic><motorNumber>0</motorNumber>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-06</rollingMomentCoefficient>
+      <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim><motorType>velocity</motorType>
+    </plugin>
+    <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
+      <jointName>rotor_1_joint</jointName><linkName>rotor_1</linkName>
+      <turningDirection>ccw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp><timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>1000.0</maxRotVelocity>
+      <motorConstant>8.54858e-06</motorConstant><momentConstant>0.016</momentConstant>
+      <commandSubTopic>command/motor_speed</commandSubTopic><motorNumber>1</motorNumber>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-06</rollingMomentCoefficient>
+      <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim><motorType>velocity</motorType>
+    </plugin>
+    <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
+      <jointName>rotor_2_joint</jointName><linkName>rotor_2</linkName>
+      <turningDirection>cw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp><timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>1000.0</maxRotVelocity>
+      <motorConstant>8.54858e-06</motorConstant><momentConstant>0.016</momentConstant>
+      <commandSubTopic>command/motor_speed</commandSubTopic><motorNumber>2</motorNumber>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-06</rollingMomentCoefficient>
+      <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim><motorType>velocity</motorType>
+    </plugin>
+    <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
+      <jointName>rotor_3_joint</jointName><linkName>rotor_3</linkName>
+      <turningDirection>cw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp><timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>1000.0</maxRotVelocity>
+      <motorConstant>8.54858e-06</motorConstant><momentConstant>0.016</momentConstant>
+      <commandSubTopic>command/motor_speed</commandSubTopic><motorNumber>3</motorNumber>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-06</rollingMomentCoefficient>
+      <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim><motorType>velocity</motorType>
+    </plugin>
+
+    <!-- ================================================================
+         DRIVE WHEELS — 4-wheel skid steer. Wheel.stl used for all four.
+         Wheel radius 0.052 m, width 0.095 m (Wheel.stl at 0.001 scale).
+         Placed directly under the 4 motors (CAD-measured corners, X-config:
+         X +0.356/-0.285, Y +0.344/-0.282), centres at Z=-0.2 so they clear
+         the frame bottom (-0.21 m). Visual cylinder rotated +90° about X so
+         the wheel spins about Y.
+         ================================================================ -->
+
+    <!-- macro-style repetition: front_left, front_right, rear_left, rear_right -->
+    <!-- FRONT LEFT (+X, +Y) -->
+    <link name="wheel_fl">
+      <pose>0.327 0.37 -0.2 3.14 0 0</pose>
+      <inertial><mass>0.2</mass>
+        <inertia><ixx>0.0003</ixx><ixy>0</ixy><ixz>0</ixz>
+                 <iyy>0.0003</iyy><iyz>0</iyz><izz>0.0003</izz></inertia></inertial>
+      <visual name="wheel_fl_vis"><pose>0 0 0 0 0 1.5708</pose>
+        <geometry><mesh><uri>model://mars_drone/meshes/Wheel.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.12 0.12 0.12 1</diffuse><specular>0.6 0.6 0.6 1</specular></material></visual>
+      <collision name="wheel_fl_col"><pose>0 0 0 1.5708 0 0</pose>
+        <geometry><cylinder><radius>0.052</radius><length>0.095</length></cylinder></geometry>
+        <surface>
+          <friction><ode><mu>1.2</mu><mu2>0.8</mu2></ode></friction>
+          <!-- Compliant contact: 4 rigid wheels on a flat plane are statically
+               indeterminate and chatter in ODE, vibrating the IMU and making
+               the EKF vertical velocity unstable. Soften + damp the contact. -->
+          <contact><ode><kp>1e5</kp><kd>1500</kd><max_vel>0.01</max_vel><min_depth>0.001</min_depth></ode></contact>
+        </surface></collision>
+    </link>
+    <joint name="wheel_fl_joint" type="revolute"><parent>base_link</parent><child>wheel_fl</child>
+      <!-- axis 0 -1 0 cancels this wheel's 180° link roll so it still drives
+           about world +Y (same direction as the right-side wheels) -->
+      <axis><xyz>0 -1 0</xyz><limit><lower>-1e16</lower><upper>1e16</upper></limit><dynamics><damping>0.2</damping><friction>0.5</friction></dynamics></axis></joint>
+
+    <!-- FRONT RIGHT (+X, −Y) -->
+    <link name="wheel_fr">
+      <pose>0.327 -0.37 -0.2 0 0 0</pose>
+      <inertial><mass>0.2</mass>
+        <inertia><ixx>0.0003</ixx><ixy>0</ixy><ixz>0</ixz>
+                 <iyy>0.0003</iyy><iyz>0</iyz><izz>0.0003</izz></inertia></inertial>
+      <visual name="wheel_fr_vis"><pose>0 0 0 0 0 1.5708</pose>
+        <geometry><mesh><uri>model://mars_drone/meshes/Wheel.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.12 0.12 0.12 1</diffuse><specular>0.6 0.6 0.6 1</specular></material></visual>
+      <collision name="wheel_fr_col"><pose>0 0 0 1.5708 0 0</pose>
+        <geometry><cylinder><radius>0.052</radius><length>0.095</length></cylinder></geometry>
+        <surface>
+          <friction><ode><mu>1.2</mu><mu2>0.8</mu2></ode></friction>
+          <!-- Compliant contact: 4 rigid wheels on a flat plane are statically
+               indeterminate and chatter in ODE, vibrating the IMU and making
+               the EKF vertical velocity unstable. Soften + damp the contact. -->
+          <contact><ode><kp>1e5</kp><kd>1500</kd><max_vel>0.01</max_vel><min_depth>0.001</min_depth></ode></contact>
+        </surface></collision>
+    </link>
+    <joint name="wheel_fr_joint" type="revolute"><parent>base_link</parent><child>wheel_fr</child>
+      <axis><xyz>0 1 0</xyz><limit><lower>-1e16</lower><upper>1e16</upper></limit><dynamics><damping>0.2</damping><friction>0.5</friction></dynamics></axis></joint>
+
+    <!-- REAR LEFT (−X, +Y) -->
+    <link name="wheel_rl">
+      <pose>-0.327 0.37 -0.2 3.14 0 0</pose>
+      <inertial><mass>0.2</mass>
+        <inertia><ixx>0.0003</ixx><ixy>0</ixy><ixz>0</ixz>
+                 <iyy>0.0003</iyy><iyz>0</iyz><izz>0.0003</izz></inertia></inertial>
+      <visual name="wheel_rl_vis"><pose>0 0 0 0 0 1.5708</pose>
+        <geometry><mesh><uri>model://mars_drone/meshes/Wheel.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.12 0.12 0.12 1</diffuse><specular>0.6 0.6 0.6 1</specular></material></visual>
+      <collision name="wheel_rl_col"><pose>0 0 0 1.5708 0 0</pose>
+        <geometry><cylinder><radius>0.052</radius><length>0.095</length></cylinder></geometry>
+        <surface>
+          <friction><ode><mu>1.2</mu><mu2>0.8</mu2></ode></friction>
+          <!-- Compliant contact: 4 rigid wheels on a flat plane are statically
+               indeterminate and chatter in ODE, vibrating the IMU and making
+               the EKF vertical velocity unstable. Soften + damp the contact. -->
+          <contact><ode><kp>1e5</kp><kd>1500</kd><max_vel>0.01</max_vel><min_depth>0.001</min_depth></ode></contact>
+        </surface></collision>
+    </link>
+    <joint name="wheel_rl_joint" type="revolute"><parent>base_link</parent><child>wheel_rl</child>
+      <!-- axis 0 -1 0 cancels this wheel's 180° link roll so it still drives
+           about world +Y (same direction as the right-side wheels) -->
+      <axis><xyz>0 -1 0</xyz><limit><lower>-1e16</lower><upper>1e16</upper></limit><dynamics><damping>0.2</damping><friction>0.5</friction></dynamics></axis></joint>
+
+    <!-- REAR RIGHT (−X, −Y) -->
+    <link name="wheel_rr">
+      <pose>-0.327 -0.37 -0.2 0 0 0</pose>
+      <inertial><mass>0.2</mass>
+        <inertia><ixx>0.0003</ixx><ixy>0</ixy><ixz>0</ixz>
+                 <iyy>0.0003</iyy><iyz>0</iyz><izz>0.0003</izz></inertia></inertial>
+      <visual name="wheel_rr_vis"><pose>0 0 0 0 0 1.5708</pose>
+        <geometry><mesh><uri>model://mars_drone/meshes/Wheel.stl</uri><scale>0.001 0.001 0.001</scale></mesh></geometry>
+        <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.12 0.12 0.12 1</diffuse><specular>0.6 0.6 0.6 1</specular></material></visual>
+      <collision name="wheel_rr_col"><pose>0 0 0 1.5708 0 0</pose>
+        <geometry><cylinder><radius>0.052</radius><length>0.095</length></cylinder></geometry>
+        <surface>
+          <friction><ode><mu>1.2</mu><mu2>0.8</mu2></ode></friction>
+          <!-- Compliant contact: 4 rigid wheels on a flat plane are statically
+               indeterminate and chatter in ODE, vibrating the IMU and making
+               the EKF vertical velocity unstable. Soften + damp the contact. -->
+          <contact><ode><kp>1e5</kp><kd>1500</kd><max_vel>0.01</max_vel><min_depth>0.001</min_depth></ode></contact>
+        </surface></collision>
+    </link>
+    <joint name="wheel_rr_joint" type="revolute"><parent>base_link</parent><child>wheel_rr</child>
+      <axis><xyz>0 1 0</xyz><limit><lower>-1e16</lower><upper>1e16</upper></limit><dynamics><damping>0.2</damping><friction>0.5</friction></dynamics></axis></joint>
+
+    <!-- DiffDrive (skid steer): both left wheels vs both right wheels.
+         topic: /mars_drone/cmd_vel  (gz.msgs.Twist) -->
+    <plugin filename="gz-sim-diff-drive-system"
+            name="gz::sim::systems::DiffDrive">
+      <left_joint>wheel_fl_joint</left_joint>
+      <left_joint>wheel_rl_joint</left_joint>
+      <right_joint>wheel_fr_joint</right_joint>
+      <right_joint>wheel_rr_joint</right_joint>
+      <wheel_separation>0.626</wheel_separation>
+      <wheel_radius>0.052</wheel_radius>
+      <max_linear_acceleration>2</max_linear_acceleration>
+      <max_angular_acceleration>4</max_angular_acceleration>
+      <max_linear_velocity>3.0</max_linear_velocity>
+      <max_angular_velocity>2.0</max_angular_velocity>
+      <topic>/mars_drone/cmd_vel</topic>
+    </plugin>
+
+  </model>
+</sdf>
